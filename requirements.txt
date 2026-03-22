@@ -1,0 +1,11 @@
+opencv-python 
+mediapipe
+numpy
+pandas
+scipy
+tensorflow
+keras
+scikit-learn
+matplotlib
+neurokit2
+heartpy
