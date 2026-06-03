@@ -1,36 +1,40 @@
 import numpy as np
 from scipy.signal import butter, filtfilt, find_peaks
 
-
-def bandpass_filter(signal, fs, low=0.7, high=3.0, order=3):
-    nyq = 0.5 * fs
-    low /= nyq
-    high /= nyq
-    b, a = butter(order, [low, high], btype='band')
+# Bandpass filter (heart rate range)
+def bandpass_filter(signal, fs, low=0.7, high=4.0):
+    nyquist = 0.5 * fs
+    low = low / nyquist
+    high = high / nyquist
+    b, a = butter(2, [low, high], btype='band')
     return filtfilt(b, a, signal)
 
 
-def calculate_bpm_hrv(signal_buffer, fps, bpm_history):
-    bpm = 0
-    hrv = 0
+def get_bpm_and_hrv(signal_buffer, fps):
+    if len(signal_buffer) < 100:
+        return 0, 0
 
-    if len(signal_buffer) > 300:
-        sig = np.array(signal_buffer[-300:])
-        sig = (sig - np.mean(sig)) / np.std(sig)
+    signal = np.array(signal_buffer)
 
-        filtered = bandpass_filter(sig, fps)
+    # normalize
+    signal = (signal - np.mean(signal)) / np.std(signal)
 
-        peaks, _ = find_peaks(filtered, distance=fps/2)
+    # filter
+    filtered = bandpass_filter(signal, fps)
 
-        if len(peaks) > 2:
-            rr = np.diff(peaks) / fps
-            bpm = 60 / np.mean(rr)
+    # find peaks
+    peaks, _ = find_peaks(filtered, distance=fps/2)
 
-            bpm_history.append(bpm)
-            if len(bpm_history) > 10:
-                bpm_history.pop(0)
+    if len(peaks) < 2:
+        return 0, 0
 
-            bpm = np.mean(bpm_history)
-            hrv = np.std(rr)
+    # RR intervals
+    rr_intervals = np.diff(peaks) / fps
+
+    # BPM
+    bpm = 60 / np.mean(rr_intervals)
+
+    # HRV (std of RR intervals)
+    hrv = np.std(rr_intervals)
 
     return bpm, hrv
